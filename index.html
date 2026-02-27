@@ -88,12 +88,12 @@
                     <div class="card p-8 bg-emerald-600 text-white shadow-xl">
                         <p class="opacity-70 text-xs font-bold uppercase tracking-widest">บำนาญดึงใช้/เดือน (ค่าเงินวันนี้)</p>
                         <h2 id="display_spending_61" class="text-3xl font-bold mt-2">฿0</h2>
-                        <p id="display_death_age" class="text-[10px] text-emerald-100 mt-2 italic">*ใช้จนถึงอายุขัย 85 ปี</p>
+                        <p id="display_death_age_text" class="text-[10px] text-emerald-100 mt-2 italic">*ใช้จนถึงอายุขัย 85 ปี</p>
                     </div>
                 </div>
 
-                <div class="card p-6">
-                    <canvas id="mainChart" height="120"></canvas>
+                <div class="card p-6" style="height: 400px;">
+                    <canvas id="mainChart"></canvas>
                 </div>
 
                 <div class="card overflow-hidden">
@@ -108,8 +108,7 @@
                                     <th class="px-6 py-4">สถานะ</th>
                                 </tr>
                             </thead>
-                            <tbody id="table_body" class="divide-y divide-slate-100">
-                                </tbody>
+                            <tbody id="table_body" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
                 </div>
@@ -139,10 +138,9 @@
         }
 
         function calculatePlan() {
-            // Get values from input
             const age = parseInt(document.getElementById('age').value);
             const death_age = parseInt(document.getElementById('death_age').value);
-            let initial_wealth = parseFloat(document.getElementById('initial_wealth').value);
+            const initial_wealth = parseFloat(document.getElementById('initial_wealth').value);
             const salary = parseFloat(document.getElementById('salary').value);
             const increase_rate = parseFloat(document.getElementById('increase_rate').value) / 100;
             const side_income = parseFloat(document.getElementById('side_income').value);
@@ -152,54 +150,68 @@
 
             const retirement_age = 60;
             let results = [];
-            let temp_salary = salary;
+            let current_salary = salary;
             let total_wealth = initial_wealth;
 
-            // --- Working Phase ---
+            // --- Working Phase (สะสมเงิน) ---
             for (let i = age; i <= retirement_age; i++) {
                 let years_passed = i - age;
                 let inf_factor = Math.pow(1 + inflation_rate, years_passed);
                 
-                let incentive = Math.min(temp_salary * 0.23, 12000);
-                let gross_monthly = temp_salary + incentive + 1000 + side_income;
-                let net_monthly = (gross_monthly * 12 - calculateAnnualTax(gross_monthly * 12)) / 12;
-                let monthly_savings = net_monthly * savings_rate;
+                // คำนวณรายได้ปีนี้
+                let incentive = Math.min(current_salary * 0.23, 12000);
+                let gross_monthly = current_salary + incentive + 1000 + side_income;
+                let annual_gross = gross_monthly * 12;
+                let net_monthly = (annual_gross - calculateAnnualTax(annual_gross)) / 12;
                 
+                // บันทึกสถานะต้นปี
                 results.push({
-                    age: i, status: "Working", gross: gross_monthly,
+                    age: i, 
+                    status: "Working", 
+                    gross: gross_monthly,
                     real_income: gross_monthly / inf_factor,
-                    wealth: total_wealth, real_wealth: total_wealth / inf_factor
+                    wealth: total_wealth, 
+                    real_wealth: total_wealth / inf_factor
                 });
+
+                // สิ้นปี: เงินเดือนขึ้น และ สะสมเงินเข้าพอร์ต
+                let annual_savings = net_monthly * 12 * savings_rate;
+                total_wealth = (total_wealth + annual_savings) * (1 + invest_return);
                 
-                total_wealth = (total_wealth + (monthly_savings * 12)) * (1 + invest_return);
-                if (i < retirement_age) temp_salary *= (1 + increase_rate);
+                if (i < retirement_age) current_salary *= (1 + increase_rate);
             }
 
-            // --- Retirement Calculation (Annuity) ---
+            // --- Retirement Setup (คำนวณเงินถอน) ---
             let years_to_live = Math.max(1, death_age - retirement_age);
             let real_return_retired = ((1 + (invest_return * 0.7)) / (1 + inflation_rate)) - 1;
             let annual_withdrawal_61;
             
-            if (real_return_retired !== 0) {
+            if (Math.abs(real_return_retired) > 0.0001) {
                 annual_withdrawal_61 = total_wealth * (real_return_retired / (1 - Math.pow(1 + real_return_retired, -years_to_live)));
             } else {
                 annual_withdrawal_61 = total_wealth / years_to_live;
             }
 
-            // --- Retirement Phase ---
+            // --- Retirement Phase (ใช้เงิน) ---
             let current_withdrawal = annual_withdrawal_61;
             for (let i = retirement_age + 1; i <= death_age; i++) {
                 let years_passed = i - age;
                 let inf_factor = Math.pow(1 + inflation_rate, years_passed);
                 
-                total_wealth = (total_wealth - current_withdrawal) * (1 + (invest_return * 0.7));
-                let display_income = current_withdrawal / 12;
-                
+                // หักเงินใช้ต้นปี
+                total_wealth -= current_withdrawal;
+
                 results.push({
-                    age: i, status: "Retired", gross: display_income,
-                    real_income: display_income / inf_factor,
-                    wealth: Math.max(0, total_wealth), real_wealth: Math.max(0, total_wealth / inf_factor)
+                    age: i, 
+                    status: "Retired", 
+                    gross: current_withdrawal / 12,
+                    real_income: (current_withdrawal / 12) / inf_factor,
+                    wealth: Math.max(0, total_wealth), 
+                    real_wealth: Math.max(0, total_wealth / inf_factor)
                 });
+
+                // ปลายปี: เงินที่เหลือโตขึ้น และปรับยอดถอนตามเงินเฟ้อ
+                total_wealth *= (1 + (invest_return * 0.7));
                 current_withdrawal *= (1 + inflation_rate);
             }
 
@@ -212,7 +224,7 @@
 
             document.getElementById('display_wealth_60').innerText = '฿' + Math.round(row60.wealth).toLocaleString();
             document.getElementById('display_spending_61').innerText = '฿' + (row61 ? Math.round(row61.real_income).toLocaleString() : '0');
-            document.getElementById('display_death_age').innerText = `*ใช้จนถึงอายุขัย ${death_age} ปี`;
+            document.getElementById('display_death_age_text').innerText = `*ใช้จนถึงอายุขัย ${death_age} ปี`;
 
             const tbody = document.getElementById('table_body');
             tbody.innerHTML = results.map(row => `
@@ -240,37 +252,43 @@
                 data: {
                     labels: results.map(r => r.age),
                     datasets: [{
-                        label: 'Wealth (เงินเก็บ)',
+                        label: 'เงินเก็บสะสม (Wealth)',
                         data: results.map(r => r.wealth),
                         borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
                         borderWidth: 3,
-                        pointRadius: 0,
-                        tension: 0.3,
+                        pointRadius: 2,
                         fill: true,
-                        backgroundColor: 'rgba(37, 99, 235, 0.05)'
+                        tension: 0.2
                     }, {
-                        label: 'Real Wealth (อำนาจซื้อจริง)',
+                        label: 'อำนาจซื้อจริง (Real Wealth)',
                         data: results.map(r => r.real_wealth),
                         borderColor: '#f97316',
-                        borderWidth: 2,
                         borderDash: [5, 5],
+                        borderWidth: 2,
                         pointRadius: 0,
-                        tension: 0.3
+                        tension: 0.2
                     }]
                 },
                 options: {
                     responsive: true,
-                    plugins: { legend: { labels: { font: { family: 'Kanit' } } } },
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { font: { family: 'Kanit' } } },
+                        tooltip: {
+                            callbacks: {
+                                label: (item) => item.dataset.label + ': ฿' + Math.round(item.raw).toLocaleString()
+                            }
+                        }
+                    },
                     scales: {
-                        y: { ticks: { callback: v => '฿' + v.toLocaleString(), font: { size: 10 } } },
-                        x: { ticks: { font: { size: 10 } } }
+                        y: { ticks: { callback: v => '฿' + v.toLocaleString() } }
                     }
                 }
             });
         }
 
-        // Initial Calculation
-        calculatePlan();
+        window.onload = calculatePlan;
     </script>
 </body>
 </html>
