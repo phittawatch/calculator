@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate Life Wealth Planner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kanit', sans-serif; background: #f1f5f9; }
+        .card { background: white; border-radius: 1.5rem; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+        .scroll-custom::-webkit-scrollbar { width: 6px; }
+        .scroll-custom::-webkit-scrollbar-track { background: #f1f1f1; }
+        .scroll-custom::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-10 text-center">
+            <h1 class="text-4xl font-extrabold text-slate-900 mb-2">💎 Life Wealth Master Plan</h1>
+            <p class="text-slate-600 text-lg">วางแผนการเงินครอบคลุมทุกมิติชีวิต (Client-Side Version)</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+            <div class="lg:col-span-1 space-y-6">
+                <div class="card p-6 sticky top-8">
+                    <h3 class="text-lg font-bold mb-4 text-slate-800 border-b pb-2 uppercase tracking-tight">⚙️ ข้อมูลของคุณ</h3>
+                    <div class="space-y-4 text-sm">
+                        <div>
+                            <label class="block font-medium text-slate-700">เงินก้อนแรกในพอร์ต</label>
+                            <input type="number" id="initial_wealth" value="0" class="w-full mt-1 p-2 bg-slate-50 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-medium text-slate-700">เงินเดือนพื้นฐานปัจจุบัน</label>
+                            <input type="number" id="salary" value="18000" class="w-full mt-1 p-2 bg-slate-50 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="w-1/2">
+                                <label class="block font-medium text-slate-700 text-xs">อายุตอนนี้</label>
+                                <input type="number" id="age" value="25" class="w-full mt-1 p-2 bg-slate-50 border rounded-lg">
+                            </div>
+                            <div class="w-1/2">
+                                <label class="block font-medium text-slate-700 text-xs">อายุขัย</label>
+                                <input type="number" id="death_age" value="85" class="w-full mt-1 p-2 bg-slate-50 border rounded-lg">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-medium text-slate-700">รายได้เสริม/เดือน</label>
+                            <input type="number" id="side_income" value="0" class="w-full mt-1 p-2 bg-slate-50 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block font-medium text-slate-700">เงินเดือนขึ้นเฉลี่ย (%)</label>
+                            <input type="number" step="0.1" id="increase_rate" value="7.5" class="w-full mt-1 p-2 bg-slate-50 border rounded-lg">
+                        </div>
+                        <button onclick="calculatePlan()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-200">อัปเดตแผนชีวิต</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-3 space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="card p-8 bg-slate-900 text-white">
+                        <p class="opacity-70 text-xs font-bold uppercase tracking-widest">เงินสะสมสูงสุด (อายุ 60)</p>
+                        <h2 id="summary_wealth" class="text-3xl font-bold mt-2">฿0</h2>
+                    </div>
+                    <div class="card p-8 bg-emerald-600 text-white">
+                        <p class="opacity-70 text-xs font-bold uppercase tracking-widest">ถอนเงินใช้/เดือน (หลังเกษียณ)</p>
+                        <h2 id="summary_spending" class="text-3xl font-bold mt-2">฿0</h2>
+                    </div>
+                </div>
+
+                <div class="card p-6">
+                    <h3 class="text-lg font-bold mb-4 text-slate-800">เส้นทางการเงินจนสิ้นอายุขัย</h3>
+                    <canvas id="mainChart" height="120"></canvas>
+                </div>
+
+                <div class="card overflow-hidden">
+                    <div class="p-5 bg-slate-50 border-b font-bold text-slate-700">📌 ตารางรายละเอียดรายปี</div>
+                    <div class="overflow-x-auto scroll-custom max-h-[500px]">
+                        <table class="w-full text-left text-sm border-collapse">
+                            <thead class="bg-white sticky top-0 shadow-sm text-slate-500 text-[10px] uppercase z-10">
+                                <tr>
+                                    <th class="px-6 py-4">อายุ</th>
+                                    <th class="px-6 py-4">รายได้ (ตัวเลข)</th>
+                                    <th class="px-6 py-4 bg-orange-50 text-orange-700">อำนาจซื้อจริง (Real)</th>
+                                    <th class="px-6 py-4">เงินเก็บสะสม</th>
+                                    <th class="px-6 py-4">สถานะ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table_body" class="divide-y divide-slate-100">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let mainChart;
+
+        function calculateAnnualTax(annual_income) {
+            let taxable = Math.max(0, annual_income - 160000);
+            if (taxable <= 150000) return 0;
+            let tax = 0;
+            const steps = [[300000, 0.05], [500000, 0.10], [750000, 0.15], [1000000, 0.20], [2000000, 0.25], [5000000, 0.30]];
+            let prev_step = 150000;
+            for (let step of steps) {
+                if (taxable > step[0]) {
+                    tax += (step[0] - prev_step) * step[1];
+                    prev_step = step[0];
+                } else {
+                    tax += (taxable - prev_step) * step[1];
+                    return tax;
+                }
+            }
+            return tax + ((taxable - 5000000) * 0.35);
+        }
+
+        function calculatePlan() {
+            const age = parseInt(document.getElementById('age').value);
+            const death_age = parseInt(document.getElementById('death_age').value);
+            const initial_wealth = parseFloat(document.getElementById('initial_wealth').value);
+            const salary = parseFloat(document.getElementById('salary').value);
+            const increase_rate = parseFloat(document.getElementById('increase_rate').value) / 100;
+            const side_income = parseFloat(document.getElementById('side_income').value);
+            
+            const invest_return = 0.08;
+            const savings_rate = 0.30;
+            const inflation_rate = 0.03;
+            const retirement_age = 60;
+
+            let results = [];
+            let temp_salary = salary;
+            let total_wealth = initial_wealth;
+
+            for (let i = age; i <= death_age; i++) {
+                let years_passed = i - age;
+                let inf_factor = Math.pow(1 + inflation_rate, years_passed);
+                let status, display_income;
+
+                if (i <= retirement_age) {
+                    let incentive = Math.min(temp_salary * 0.23, 12000);
+                    let gross_monthly = temp_salary + incentive + 1000 + side_income;
+                    let annual_gross = gross_monthly * 12;
+                    let net_monthly = (annual_gross - calculateAnnualTax(annual_gross)) / 12;
+                    let monthly_savings = net_monthly * savings_rate;
+                    total_wealth = (total_wealth + (monthly_savings * 12)) * (1 + invest_return);
+                    display_income = gross_monthly;
+                    status = "Working";
+                    if (i < retirement_age) temp_salary *= (1 + increase_rate);
+                } else {
+                    status = "Retired";
+                    let annual_withdrawal = total_wealth * 0.04;
+                    total_wealth = (total_wealth - annual_withdrawal) * (1 + (invest_return * 0.7));
+                    display_income = annual_withdrawal / 12;
+                }
+
+                results.push({
+                    age: i,
+                    status: status,
+                    gross: display_income,
+                    real_income: display_income / inf_factor,
+                    wealth: Math.max(0, total_wealth),
+                    real_wealth: Math.max(0, total_wealth / inf_factor)
+                });
+            }
+
+            updateUI(results);
+        }
+
+        function updateUI(results) {
+            const wealth60 = results.find(r => r.age === 60)?.wealth || 0;
+            const spend61 = results.find(r => r.age === 61)?.real_income || 0;
+
+            document.getElementById('summary_wealth').innerText = '฿' + Math.round(wealth60).toLocaleString();
+            document.getElementById('summary_spending').innerText = '฿' + Math.round(spend61).toLocaleString();
+
+            const tbody = document.getElementById('table_body');
+            tbody.innerHTML = results.map(row => `
+                <tr class="${row.age === 60 ? 'bg-indigo-50 font-bold border-y-2 border-indigo-200' : ''}">
+                    <td class="px-6 py-4">${row.age}</td>
+                    <td class="px-6 py-4 text-slate-400 italic">฿${Math.round(row.gross).toLocaleString()}</td>
+                    <td class="px-6 py-4 font-bold text-orange-600 bg-orange-50/50">฿${Math.round(row.real_income).toLocaleString()}</td>
+                    <td class="px-6 py-4 font-medium text-blue-600">฿${Math.round(row.wealth).toLocaleString()}</td>
+                    <td class="px-6 py-4">
+                        <span class="text-[10px] px-2 py-1 rounded font-bold uppercase ${row.status === 'Working' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">
+                            ${row.status === 'Working' ? 'สะสมเงิน' : 'ใช้เงิน'}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+
+            updateChart(results);
+        }
+
+        function updateChart(results) {
+            if (mainChart) mainChart.destroy();
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            mainChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: results.map(r => r.age),
+                    datasets: [{
+                        label: 'มูลค่าทรัพย์สินทั้งหมด',
+                        data: results.map(r => r.wealth),
+                        borderColor: '#2563eb',
+                        fill: true,
+                        backgroundColor: 'rgba(37, 99, 235, 0.05)',
+                        tension: 0.3,
+                        pointRadius: 0
+                    }, {
+                        label: 'อำนาจซื้อจริง (Real)',
+                        data: results.map(r => r.real_wealth),
+                        borderColor: '#f97316',
+                        borderDash: [5, 5],
+                        tension: 0.3,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { font: { family: 'Kanit' } } } },
+                    scales: { y: { ticks: { callback: v => '฿' + v.toLocaleString() } } }
+                }
+            });
+        }
+
+        // Initial Run
+        calculatePlan();
+    </script>
+</body>
+</html>
